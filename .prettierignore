@@ -3,3 +3,4 @@ data/
 evals/
 *.md
 src/components/ui/
+next-env.d.ts

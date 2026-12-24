@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto";
+import { createHash } from 'node:crypto'
 
-export type SplitQuery = { query_id: number; query_class: string | null };
-export type Split = { dev: number[]; test: number[] };
+export type SplitQuery = { query_id: number; query_class: string | null }
+export type Split = { dev: number[]; test: number[] }
 
 /**
  * Splits queries into dev and test, spreading each class over both.
@@ -14,31 +14,35 @@ export type Split = { dev: number[]; test: number[] };
  */
 export function splitQueries(queries: SplitQuery[], devSize: number, seed: number): Split {
   if (devSize < 0 || devSize > queries.length) {
-    throw new Error(`Cannot pick ${devSize} dev queries out of ${queries.length}`);
+    throw new Error(`Cannot pick ${devSize} dev queries out of ${queries.length}`)
   }
-  const classSizes = new Map<string | null, number>();
+  const classSizes = new Map<string | null, number>()
   for (const { query_class } of queries) {
-    classSizes.set(query_class, (classSizes.get(query_class) ?? 0) + 1);
+    classSizes.set(query_class, (classSizes.get(query_class) ?? 0) + 1)
   }
   const ordered = queries
     .map(({ query_id, query_class }) => ({
       query_id,
-      group: query_class !== null && classSizes.get(query_class)! > 1 ? query_class : "",
-      order: createHash("sha256").update(`${seed}:${query_id}`).digest("hex"),
+      group: query_class !== null && classSizes.get(query_class)! > 1 ? query_class : '',
+      order: createHash('sha256').update(`${seed}:${query_id}`).digest('hex'),
     }))
-    .sort((a, b) => compare(a.group, b.group) || compare(a.order, b.order));
+    .sort((a, b) => compare(a.group, b.group) || compare(a.order, b.order))
 
-  const split: Split = { dev: [], test: [] };
-  const devCountUpTo = (n: number) => Math.floor((n * devSize) / queries.length);
+  const split: Split = { dev: [], test: [] }
+  const devCountUpTo = (n: number) => Math.floor((n * devSize) / queries.length)
   ordered.forEach(({ query_id }, i) => {
-    const isDev = devCountUpTo(i + 1) > devCountUpTo(i);
-    split[isDev ? "dev" : "test"].push(query_id);
-  });
-  split.dev.sort((a, b) => a - b);
-  split.test.sort((a, b) => a - b);
-  return split;
+    const isDev = devCountUpTo(i + 1) > devCountUpTo(i)
+    split[isDev ? 'dev' : 'test'].push(query_id)
+  })
+  split.dev.sort((a, b) => a - b)
+  split.test.sort((a, b) => a - b)
+  return split
 }
 
 function compare(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
+  return (
+    a < b ? -1
+    : a > b ? 1
+    : 0
+  )
 }

@@ -1,1 +1,9 @@
-{ "printWidth": 100 }
+{
+  "experimentalTernaries": true,
+  "singleQuote": true,
+  "jsxSingleQuote": true,
+  "printWidth": 120,
+  "trailingComma": "all",
+  "semi": false,
+  "plugins": ["prettier-plugin-tailwindcss"]
+}
