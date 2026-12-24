@@ -1,0 +1,23 @@
+[project]
+name = "wands-eval"
+version = "0.1.0"
+description = "Retrieval evals for the shopping assistant, scored against WANDS relevance labels"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+# Run from this folder (`uv run python -m wands_eval.harness`); it is not a published package.
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
