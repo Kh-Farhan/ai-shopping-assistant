@@ -92,7 +92,7 @@ describe("toProduct width", () => {
 });
 
 describe("dedupeLabels", () => {
-  // Pins provisional decision 2. If you choose another rule at task 5, this test
+  // Pins decision 2 in PLAN.md. If the rule ever changes, this test
   // should fail first, and then be updated together with the code.
   it("keeps the highest grade whichever order the labels arrive in", () => {
     const partial = { query_id: 1, product_id: 2, label: "Partial" as const };

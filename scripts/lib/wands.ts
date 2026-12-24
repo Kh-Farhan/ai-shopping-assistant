@@ -112,7 +112,7 @@ export function toProduct(row: Record<string, string>): Product {
 
 /**
  * One label per (query, product) pair. When annotations conflict, the highest
- * grade wins. PROVISIONAL: decision 2 in PLAN.md, owner confirms at task 5.
+ * grade wins. See decision 2 in PLAN.md.
  */
 export function dedupeLabels(rows: LabelRow[]): {
   labels: LabelRow[];

@@ -1,20 +1,20 @@
 # PLAN: AI shopping assistant (v1)
 
-Status: Phase A tasks 1 to 4 are built. Task 5 is half done: the query split is decided, the label rule is not.
+Status: Phase A is done. Next: task 6, the document text builder.
 Decisions already made: catalog scope = Living Room Furniture, chat model = Claude Haiku 5.5, live demo behind a passcode, no prices in v1.
 
 ---
 
 ## 0. Key design decisions
 
-1. **Scoping by 1 or 2 product classes does not work for evaluation.** Two classes give 20 to 30 eval queries, and 20 to 70% of those queries' Exact products live in *other* classes (e.g. only 29% of "Wall Art" queries' Exact products are in the Wall Art class). Scoping by category hierarchy fixes coverage. Chosen: `Furniture / Living Room Furniture`: 7,834 products, 57 eval queries, 87% of their Exact labels inside scope.
-2. **57 queries is a small eval set.** Differences of a few nDCG points between methods may be noise. The eval design below reports confidence intervals and per-query wins/losses for that reason. Expanding to Living + Bedroom (85 queries) or Living + Bedroom + Dining (110) costs almost nothing (all far under Voyage's free tier) if the numbers turn out too noisy.
-3. **Build the eval before the chat UI.** The retrieval metrics are what tell I whether BM25, embeddings or hybrid is better. If the chat comes first I will tune by vibes. v1 tasks are ordered eval-first.
-4. **v1 is ambitious for 2 to 3 weekends** given that I write BM25, embeddings, hybrid, the eval harness and the tool loop myself. There is a cut line in section 6.
-5. **"Extended thinking" in v2 needs reframing.** The course teaches `budget_tokens`; current models reject it with a 400. On Haiku 5.5, thinking is adaptive and on by default, `{type: "disabled"}` is allowed only at effort `high` or below, and depth is controlled with `output_config.effort` (default `medium`). So v2 compares thinking off vs adaptive at different effort levels, not token budgets.
-6. **v3 (image input) cannot be visual similarity.** WANDS has no product images or image URLs. v3 will have to be "photo in, Claude describes it, text retrieval out". That is still a good feature, but say so honestly in the README. Product cards in v1 have no photos either.
-7. **Rate limits and a spend cap belong in v1, not "later"**, because the deployed endpoint spends my credits. The passcode handles most of it; a per-passcode limit and a daily cap in code cost an hour.
-8. **Don't use the Vercel AI SDK for the agent loop.** It hides exactly the loop I want to learn. Use `@anthropic-ai/sdk` directly; the streaming transport to the browser is a small custom protocol (section 1).
+1. **The catalog is scoped by category hierarchy, not product class.** Picking two product classes gives only 20 to 30 eval queries, and many of their Exact products sit in *other* classes (only 29% of the "Wall Art" queries' Exact products are in the Wall Art class). `Furniture / Living Room Furniture` gives 7,834 products and 57 eval queries, with 87% of their Exact labels inside the scope.
+2. **Results always come with their uncertainty.** 57 queries is a small eval set, so a difference of a few nDCG points may be noise. Every comparison reports confidence intervals and per-query wins and losses. If the results are too noisy, the scope can grow to Living + Bedroom (85 queries) or Living + Bedroom + Dining (110) at almost no cost.
+3. **The eval comes before the chat UI.** Retrieval metrics decide between BM25, embeddings and hybrid. Without them, tuning would be guesswork.
+4. **v1 has a cut line.** BM25, the embedding pipeline, hybrid merging, the eval harness and the tool loop are all written by hand, so section 6 says what to drop first if time runs short.
+5. **v2 compares effort levels, not thinking budgets.** Current models reject the older `budget_tokens` parameter with a 400. On Haiku 5.5, thinking is adaptive and on by default, `{type: "disabled"}` is allowed only at effort `high` or below, and `output_config.effort` (default `medium`) controls depth. So v2 compares thinking off with adaptive thinking at different effort levels.
+6. **v3 image input goes through text.** WANDS has no product images, so visual similarity search isn't possible. Instead, Claude describes the shopper's photo and that description is used for text retrieval. Product cards have no photos for the same reason.
+7. **Rate limits and a spend cap are part of v1.** The deployed endpoint spends real API credits. A passcode, a per-passcode limit and a daily cap keep that under control.
+8. **The agent loop uses `@anthropic-ai/sdk` directly.** Building the loop by hand is a learning goal, and a wrapper such as the Vercel AI SDK would hide it. Streaming to the browser uses a small custom protocol (section 1).
 
 ---
 
@@ -223,7 +223,7 @@ SDK notes to recheck in the docs when you write the loop (from the current Claud
 - Rule: a version is not done until its row exists in `RESULTS.md` and the CHANGELOG says what changed and why the numbers moved.
 
 ### Data quality issues that touch the eval
-- 1,467 duplicate (query, product) label pairs; 14 of them have conflicting labels. You pick a rule (e.g. keep the highest grade) and document it.
+- 1,467 duplicate (query, product) label pairs; 14 of them have conflicting labels. The highest grade wins (decision 2). Only 5 of the conflicts are in the eval set.
 - 101 of 480 queries have no Exact label at all (not relevant for Living Room's 57, which all have one).
 - Queries are short search-box text with real typos ("small loving roomtables", "tjat ate"), not conversational requests. v1 metrics measure retrieval, not the chat experience.
 
@@ -231,7 +231,7 @@ SDK notes to recheck in the docs when you write the loop (from the current Claud
 
 ## 6. v1 tasks (in order)
 
-**Phase A: foundations** (tasks 1 to 4 done)
+**Phase A: foundations** (done)
 1. [CLAUDE] Scaffold: Next.js App Router + TS strict, pnpm, ESLint, Prettier, Vitest, shadcn/ui, `.env.example`, `.gitignore` (incl. `data/`, `.env*`), MIT LICENSE for the code, README skeleton with WANDS attribution and citation.
 2. [CLAUDE] `evals/` Python project with uv, ruff, pytest.
 3. [CLAUDE] `data:download`: fetch WANDS at pinned commit `3b74dcf`. `data:prepare`: parse TSV; split classes; parse features to `{key: [values]}` (normalize `key : value` vs `key:value`, drop parts with an empty key (about 50k across the full corpus), keep repeated keys); parse dims; cast ratings; filter Living Room; select eval queries; write `data/processed/*.jsonl` and a data report.
@@ -292,7 +292,7 @@ The work goes ahead on these defaults. Each one is **provisional**: when you rea
 | # | Decision | Provisional default | Why this default | Learn first | Revisit at | Decided |
 |---|---|---|---|---|---|---|
 | 1 | Where the BM25 index lives | Built offline, serialized to a file, loaded in memory | 7.8k docs is small; simplest path; no SQL needed to understand scoring | How an inverted index works (postings, df, doc length) | Task 7 | |
-| 2 | Conflicting duplicate labels (14 pairs) | Keep the highest grade (Exact > Partial > Irrelevant); collapse other duplicates | Affects 14 of 233k labels, so any rule is fine; this one is easy to state | Why label noise matters less than label coverage | Task 5 | |
+| 2 | Conflicting duplicate labels (14 pairs) | Keep the highest grade (Exact > Partial > Irrelevant); collapse other duplicates | Affects 14 of 233k labels, so any rule is fine; this one is easy to state | Why label noise matters less than label coverage | Task 5 | Highest grade wins, 2026-12-24. Reason: (owner to add) |
 | 3 | nDCG gains | Exact = 2, Partial = 1, Irrelevant = 0, linear gain | Standard graded scale; Partial counts, but half as much as Exact | DCG, ideal DCG, linear vs exponential gain | Task 11 | |
 | 4 | Query split | Stratified by `query_class`, seed 42: dev 20 / test 37 | Keeps a test set you never tune on, which is the honest default | Overfitting to an eval set; why dev/test applies to retrieval too | Task 5 | 20 dev / 37 test, 2026-12-24. Reason: (owner to add) |
 | 5 | Document text | `doc_v1` = name + classes + category path + description, raw text (no detokenizing). `doc_v2` adds a short feature whitelist (style, color, material, dimensions) as a second eval row | Start minimal and add fields only when an eval row shows they help | What BM25 and embeddings each gain or lose from noisy fields | Task 6 | |
